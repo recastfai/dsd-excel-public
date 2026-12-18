@@ -354,7 +354,7 @@ def check_formula(title, aclass, rows):
     if tbl is None:
         why = "DART 편집기 표준계정표(C:\\DART\\Resource\\Code) 없음" if dartcode.code_dir() is None else f"{aclass} 계정표 없음"
         return [Check("편집기 공식검사", f"{title} 편집기 공식검사 → 미실행", ok=SKIP,
-                      note=why + ". 편집기가 설치된 PC에서 다시 확인 필요")]
+                      note=why + ". 미실행은 통과가 아님 — DART 편집기에서 DSD를 열어 검증하거나, 편집기가 설치된 PC에서 데스크톱판으로 다시 확인")]
     by, sign, user = {}, {}, []
     for r in rows:
         c = row_acode(r)
@@ -537,9 +537,9 @@ def check_note_refs(fs_rows_all, note_items):
                 if not v:
                     continue
                 hit = [n for n in refs if abs(v) in amounts.get(n, set())]
-                out.append(Check("주석 교차검증", f"{title} {r['label']} ({pname}) 금액이 주석 {','.join(map(str, refs))}에 있음",
+                out.append(Check("주석 교차검증", f"{title} {r['label']} ({pname}) 금액을 주석 {','.join(map(str, refs))}에서 찾기",
                                  abs(v), abs(v) if hit else None, True if hit else None, r["lab"],
-                                 note=f"주석{hit[0]}에서 발견" if hit else "같은 금액 없음 → 확인필요(특수관계자·담보 주석처럼 금액이 원래 다른 참조일 수 있음)"))
+                                 note=f"주석{hit[0]}에서 찾음" if hit else "같은 금액을 찾지 못함(특수관계자·담보 주석처럼 금액이 원래 다른 주석이면 정상일 수 있음)"))
     return out
 
 
@@ -586,7 +586,7 @@ def check_summary(root):
 def check_xsd(contents_raw):
     xsd_path = next((p for p in XSD_CANDIDATES if os.path.exists(p)), None)
     if not xsd_path:
-        return [Check("DART 스키마", "Dart4.xsd 없음 → 미실행(DART 편집기 설치 PC에서 자동 검증)", ok=SKIP,
+        return [Check("DART 스키마", "Dart4.xsd 없음 → 미실행(통과 아님. 편집기가 설치된 PC에서 데스크톱판이 검사)", ok=SKIP,
                       note="스키마 검사를 하지 않았음. 통과가 아님")]
     from lxml import etree
     xsd = etree.XMLSchema(etree.parse(xsd_path))

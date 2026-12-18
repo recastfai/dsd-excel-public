@@ -16,7 +16,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from checks import SKIP, STATUS, run_checks, summarize
-from dsdcore import (build_paths, fs_groups, load_dsd, norm_text, notes_section, num_format, parse_amount,
+from dsdcore import (build_paths, no_formulas, fs_groups, load_dsd, norm_text, notes_section, num_format, parse_amount,
                      walk_notes)
 
 FONT = "맑은 고딕"
@@ -199,7 +199,29 @@ def write_notes(ws, root, ctx):
     return found, warnings
 
 
-def write_summary(ws, root, meta, sha):
+GUIDE = [
+    "이 엑셀은 DSD 엑셀 변환 도구로 만들었습니다. 고친 뒤 원본 DSD와 함께 넣으면 DSD에 반영합니다.",
+    "",
+    "반영되는 것",
+    "  재무제표·주석 시트의 금액과 문장, 표 안의 행 추가·삭제",
+    "  금액을 고치면 요약정보의 자산·부채·매출(백만원)도 다시 계산해 넣습니다",
+    "",
+    "경고만 하고 반영하지 않는 것(DART 편집기에서 고치세요)",
+    "  요약정보 시트, 표 밖 문단의 추가·삭제, 칸 병합 변경, 행 순서 변경",
+    "",
+    "멈추는 것(고친 뒤 다시 하세요)",
+    "  열 추가·삭제, 행을 복사해 붙여 넣기(숨은 _key 값이 겹침), 금액 칸에 숫자가 아닌 글자",
+    "",
+    "지우거나 고치면 안 되는 것",
+    "  숨김 시트 _map, 숨김 열(_key), 시트 이름",
+    "",
+    "편집기 공식검사·DART 스키마는 DART 편집기 파일이 있어야 검사합니다. 미실행은 통과가 아닙니다.",
+    "만든 DSD는 DART 편집기에서 열어 검증한 뒤 제출하세요.",
+]
+
+
+def summary_rows(root, meta, sha):
+    """요약정보 시트의 행(머리글 포함, 중복 제거). 되돌릴 때 이 시트가 바뀌었는지 비교하는 데도 쓴다."""
     rows = [("구분", "항목", "값")]
     if meta is not None:
         for el in meta:
@@ -218,17 +240,21 @@ def write_summary(ws, root, meta, sha):
         if tu.get("AUNIT", "").startswith("PERIOD"):
             rows.append(("기간(TU)", tu.get("AUNIT"), tu.get("AUNITVALUE")))
     rows.append(("원본파일", "sha256", sha))
-    seen, r = set(), 1
+    seen, out = set(), []
     for row in rows:
-        if row in seen:
-            continue
-        seen.add(row)
+        if row not in seen:
+            seen.add(row)
+            out.append(row)
+    return out
+
+
+def write_summary(ws, root, meta, sha):
+    for r, row in enumerate(summary_rows(root, meta, sha), start=1):
         for c, v in enumerate(row, start=1):
             cell = ws.cell(row=r, column=c, value=v)
             cell.font = F_BOLD if r == 1 else F_BASE
             if r == 1:
                 cell.fill = FILL_HEAD
-        r += 1
     for col, w in (("A", 26), ("B", 30), ("C", 70)):
         ws.column_dimensions[col].width = w
 
@@ -287,6 +313,11 @@ def convert(src, dst):
     ws_notes = wb.create_sheet("주석")
     ws_sum = wb.create_sheet("요약정보")
     ws_chk = wb.create_sheet("검증")
+    ws_guide = wb.create_sheet("사용법")
+    for i, line in enumerate(GUIDE, start=1):
+        ws_guide.cell(row=i, column=1, value=line).font = F_BOLD if line and not line.startswith(" ") and i > 1 else F_BASE
+    ws_guide.column_dimensions["A"].width = 110
+    ws_guide.sheet_view.showGridLines = False
     ws_map = wb.create_sheet("_map")
 
     n_groups, fs_key_col = write_statements(ws_fs, root, ctx)
@@ -313,9 +344,10 @@ def convert(src, dst):
         ws.page_setup.paperSize = ws.PAPERSIZE_A4
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    no_formulas(wb)
     wb.save(dst)
     return {"statements": n_groups, "notes": found, "warnings": warnings,
-            "mapped_cells": sum(1 for m in ctx["map"] if m[4] != "tr"), "checks": summarize(results)}
+            "mapped_cells": sum(1 for m in ctx["map"] if m[4] != "tr"), "checks": summarize(results), "results": results}
 
 
 if __name__ == "__main__":

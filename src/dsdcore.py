@@ -257,3 +257,13 @@ def patch_fragment(source, cell_texts):
         if i < len(cell_texts) and cell_texts[i] is not None:
             frag.set_text(p, cell_texts[i])
     return frag.render().decode("utf-8")
+
+
+def no_formulas(wb):
+    """이 도구가 만드는 엑셀에는 수식이 없다. DSD 글자가 '='로 시작하면 openpyxl이 수식으로 저장하므로
+    (남이 준 DSD로 엑셀 수식을 심을 수 있다) 저장 직전에 모든 칸을 글자로 되돌린다."""
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"

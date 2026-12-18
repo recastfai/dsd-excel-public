@@ -19,7 +19,8 @@ from openpyxl import Workbook, load_workbook
 
 import dartcode
 from checks import run_checks, summarize, summary_expected
-from dsdcore import RawDoc, build_paths, format_amount, load_dsd, norm_text, parse_amount, patch_fragment
+from dsd_to_excel import summary_rows
+from dsdcore import RawDoc, no_formulas, build_paths, format_amount, load_dsd, norm_text, parse_amount, patch_fragment
 
 USER_ACODE = "99999999999999"  # DART 편집기에서 회사가 추가한 계정 코드
 
@@ -56,12 +57,28 @@ class MapError(Exception):
     pass
 
 
+def row_label(wb, sheet, coord):
+    """변경 로그에 붙일 행 이름: 그 행에서 고친 칸 앞쪽의 첫 글자 칸(계정명·항목명)."""
+    m = re.fullmatch(r"([A-Z]+)(\d+)", coord or "")
+    if not m or sheet not in wb.sheetnames:
+        return ""
+    from openpyxl.utils import column_index_from_string
+    ws, r, col = wb[sheet], int(m.group(2)), column_index_from_string(m.group(1))
+    for c in range(1, col):
+        v = ws.cell(row=r, column=c).value
+        if isinstance(v, str) and v.strip():
+            return v.strip()[:40]
+    return ""
+
+
 def read_map(wb, sha):
     if "_map" not in wb.sheetnames:
         raise MapError("변환용 숨김 시트(_map)가 없습니다. 이 도구(DSD → 엑셀)로 만든 엑셀인지, 숨김 시트를 지우지 않았는지 확인하세요.")
     m = wb["_map"]
     if m["B1"].value != sha:
-        raise MapError("엑셀의 원본 해시가 입력 DSD와 다릅니다. 이 엑셀을 만든 원본 DSD를 지정하세요.")
+        made_from = m["C1"].value or "다른 DSD"
+        raise MapError(f"이 엑셀은 '{made_from}'로 만들었습니다. 원본 DSD 자리에 그 파일을 넣으세요. "
+                       "엑셀을 만든 뒤 DART 편집기에서 DSD를 다시 저장했다면, 그 DSD로 엑셀을 새로 만들어 고쳐야 합니다.")
     key_cols = dict(kv.split("=") for kv in m["B2"].value.split(";"))
     key_cols = {k: int(v) for k, v in key_cols.items()}
     entries = [r for r in m.iter_rows(min_row=4, values_only=True) if r[0]]
@@ -75,7 +92,7 @@ def locate_rows(wb, key_cols):
         ws = wb[sheet]
         if ws.cell(row=1, column=kc).value != "_key":
             moved = [c.column for c in ws[1] if c.value == "_key"]
-            raise MapError(f"'{sheet}' 시트에서 열 추가·삭제가 감지됐습니다(키 열 {kc}→{moved}). 열 구조 변경은 지원하지 않습니다.")
+            raise MapError(f"'{sheet}' 시트에 열을 넣거나 지웠습니다. 열은 그대로 두고 행만 넣거나 빼세요.")
         found = {}
         for r in range(2, ws.max_row + 1):
             k = ws.cell(row=r, column=kc).value
@@ -120,8 +137,8 @@ def amount_problem(v, orig):
 def bad_amount_error(bad):
     lines = "\n".join(f"  {where} '{v}': {why}" for where, v, why in bad[:20])
     more = f"\n  … 외 {len(bad) - 20}개" if len(bad) > 20 else ""
-    return MapError("금액 칸에 그대로 쓸 수 없는 값이 있어 중단합니다(원·쉼표 외 글자, 소수 자릿수 초과 등). "
-                    "숫자만 넣고 다시 실행하세요.\n" + lines + more)
+    return MapError("금액 칸에 쓸 수 없는 값이 있어 멈췄습니다('원' 같은 글자가 붙었거나 원래보다 소수 자릿수가 많음). "
+                    "숫자·쉼표·괄호·마이너스만 넣고 다시 하세요.\n" + lines + more)
 
 
 def cell_text(v, orig, numeric):
@@ -157,7 +174,7 @@ def refill_summary(raw, log):
 
 
 def excel_to_dsd(template, xlsx, out):
-    root, _, sha, raw = load_dsd(template)
+    root, meta, sha, raw = load_dsd(template)
     paths = build_paths(root)
     el_of = {p: e for e, p in paths.items()}
     wb_v = load_workbook(xlsx, data_only=True)
@@ -166,6 +183,16 @@ def excel_to_dsd(template, xlsx, out):
     rows = locate_rows(wb_v, key_cols)
     rd = RawDoc(raw)
     log, warns, bad = [], [], []
+
+    # 요약정보 시트는 반영하지 않는다(자산·부채·매출 요약은 금액을 고치면 아래에서 다시 계산). 고쳤으면 알린다
+    if "요약정보" in wb_v.sheetnames:
+        want = summary_rows(root, meta, sha)
+        ws_s = wb_v["요약정보"]
+        have = [tuple("" if c is None else str(c) for c in row[:3]) for row in ws_s.iter_rows(max_col=3, values_only=True)]
+        want = [tuple("" if c is None else str(c) for c in row) for row in want]
+        if have[:len(want)] != want or any(any(c for c in row) for row in have[len(want):]):
+            warns.append("요약정보 시트를 고친 것은 반영하지 않습니다. 자산·부채·매출(백만원)은 재무제표 금액을 고치면 "
+                         "다시 계산해 넣고, 그 밖의 요약정보는 DART 편집기에서 고치세요.")
 
     # 행 순서 변경 감지: 같은 시트에서 원래 순서와 지금 행 번호 순서가 다르면 경고(반영은 원래 순서)
     first = defaultdict(list)
@@ -335,13 +362,18 @@ def excel_to_dsd(template, xlsx, out):
         wb = Workbook()
         ws = wb.active
         ws.title = "변경로그"
-        ws.append(["구분", "시트", "셀", "원래", "변경"])
-        for row in log:
-            ws.append(list(row))
+        ws.append(["구분", "시트", "셀", "행 이름", "원래", "변경"])
+        for kind, sheet, coord, orig, new in log:
+            ws.append([kind, sheet, coord, row_label(wb_v, sheet, coord), orig, new])
         for w in warns:
-            ws.append(["경고", "", "", w, ""])
+            ws.append(["경고", "", "", "", w, ""])
+        for col, w in zip("ABCDEF", (10, 10, 8, 30, 50, 50)):
+            ws.column_dimensions[col].width = w
+        ws.freeze_panes = "A2"
+        no_formulas(wb)
         wb.save(re.sub(r"\.dsd$", "", out, flags=re.I) + ".log.xlsx")
-    return {"log": log, "warnings": warns, "identical": new_raw == raw, "checks": summarize(results), "results": results}
+    labeled = [(k, s, c, row_label(wb_v, s, c), o, n) for k, s, c, o, n in log]
+    return {"log": log, "log_labeled": labeled, "warnings": warns, "identical": new_raw == raw, "checks": summarize(results), "results": results}
 
 
 if __name__ == "__main__":

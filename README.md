@@ -3,6 +3,20 @@
 DART 편집기 문서(.dsd, 감사보고서)를 엑셀로 풀고, 엑셀에서 고친 내용을 다시 DSD로 되돌리는 도구.
 변환할 때 재무제표·주석 숫자를 자동 검증한다.
 
+## 브라우저에서 쓰기(설치 없음)
+
+https://recastfai.com/apps/dsd-excel/ 에서 DSD를 끌어다 놓으면 엑셀을 받는다. 엑셀 → DSD도 같은 페이지에서 원본 DSD와 고친 엑셀을 함께 넣어 만든다.
+
+- 계산은 이 저장소의 `src/` 코드를 브라우저 안 Python([Pyodide](https://pyodide.org))으로 그대로 돌린다. 결과는 데스크톱판과 같다(`tests/web_check.py`가 칸 단위로 대조).
+- 파일은 서버로 보내지 않는다. 페이지와 계산 워커는 같은 사이트의 프로그램 파일만 불러온다. 처음 한 번 실행 환경 약 13MB를 받는다.
+- 외부 연결은 CSP로 막는다. 페이지 안 meta는 계산 워커에 걸리지 않으므로 응답 헤더로도 건다(`tests/web_check.py`가 워커에서 외부로 보내기가 막히는지 확인).
+- DART 편집기 파일이 필요한 '편집기 공식검사'와 'DART 스키마'는 브라우저에서 미실행으로 나온다. 편집기가 설치된 PC에서는 아래 데스크톱판이 함께 검사한다.
+- 직접 올리려면: `python web/build.py` → `web/dist/`를 정적 호스팅에 그대로 올린다(Pyodide 314.0.8·openpyxl 3.1.5·et_xmlfile 2.0.0을 공식 배포처에서 받아 해시를 대조한다). 모든 응답에 아래 헤더를 붙이고, `.mjs`는 `text/javascript`, `.wasm`은 `application/wasm`으로 보낸다.
+
+  ```
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  ```
+
 ## 설치
 
 ```

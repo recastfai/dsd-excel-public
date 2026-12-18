@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 외부 연결 차단: 이 사이트 안의 파일만 불러온다. 계산 워커에는 같은 값을 응답 헤더로 건다(README 참고). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'none'; base-uri 'none'">
+<title>DSD 엑셀 변환 · Recast Finance AI</title>
+<meta name="description" content="DART 감사보고서(.dsd)를 엑셀로 변환하고 재무제표·주석 합계를 검증합니다. 엑셀에서 고친 내용은 DSD에 반영합니다. 파일은 브라우저 안에서만 처리합니다.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="frame">
+  <header class="bar">
+    <a class="mark" href="https://recastfai.com" target="_blank" rel="noopener">Recast Finance AI</a>
+    <a class="l" href="https://recastfai.com/" target="_blank" rel="noopener">Tools</a>
+    <a class="l" href="https://github.com/recastfai/dsd-excel-public" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <section class="hero">
+    <h1>DSD 엑셀 변환</h1><span class="ver">v1.0</span>
+    <p class="lede">DART 감사보고서(.dsd)를 엑셀로 변환하고 재무제표·주석 합계를 검증합니다. 엑셀에서 고친 내용은 원본 DSD에 반영합니다. 파일은 이 브라우저 안에서만 처리합니다.</p>
+  </section>
+
+  <div class="layout">
+    <main class="main">
+      <div class="seg" role="tablist" aria-label="변환 방향">
+        <button role="tab" id="tab-x" aria-selected="true" aria-controls="pane-x">DSD → 엑셀</button>
+        <button role="tab" id="tab-d" aria-selected="false" aria-controls="pane-d">엑셀 → DSD</button>
+      </div>
+
+      <section id="pane-x" role="tabpanel" aria-labelledby="tab-x">
+        <label class="drop" id="drop-x">
+          <input type="file" id="file-x" accept=".dsd">
+          <span class="drop-t">DSD 파일을 끌어다 놓거나 눌러서 고르세요</span>
+          <span class="drop-s" id="name-x">DART 편집기에서 저장한 .dsd · 감사보고서 서식</span>
+        </label>
+      </section>
+
+      <section id="pane-d" role="tabpanel" aria-labelledby="tab-d" hidden>
+        <div class="two">
+          <label class="drop" id="drop-d1">
+            <input type="file" id="file-d1" accept=".dsd">
+            <span class="drop-t">① 원본 DSD</span>
+            <span class="drop-s" id="name-d1">엑셀을 만들 때 넣었던 .dsd</span>
+          </label>
+          <label class="drop" id="drop-d2">
+            <input type="file" id="file-d2" accept=".xlsx">
+            <span class="drop-t">② 고친 엑셀</span>
+            <span class="drop-s" id="name-d2">이 도구로 만든 뒤 고친 .xlsx</span>
+          </label>
+        </div>
+        <button class="btn" id="run-d" disabled>DSD 만들기</button>
+      </section>
+
+      <div class="status" id="status" hidden>
+        <div class="status-row"><div class="status-t" id="status-t"></div><button class="btn sm ghost" id="stop" hidden>중지</button></div>
+        <div class="meter" id="meter" hidden><div id="meter-v"></div></div>
+      </div>
+
+      <p class="err" id="err" hidden role="alert"></p>
+
+      <section class="card result" id="result" hidden aria-live="polite">
+        <div class="res-head">
+          <h2 id="res-title"></h2>
+          <div class="dl" id="res-dl"></div>
+        </div>
+        <p class="res-line" id="res-line"></p>
+        <p class="next" id="res-next"></p>
+        <ul class="warn" id="res-warn"></ul>
+
+        <div id="chg-box" hidden>
+          <h3 id="chg-h">바뀐 곳</h3>
+          <div class="scroll"><table class="det chg"><thead><tr><th>구분</th><th>시트</th><th>칸</th><th>행 이름</th><th>원래</th><th>변경</th></tr></thead><tbody id="res-chg"></tbody></table></div>
+        </div>
+
+        <h3>검증 요약</h3>
+        <div class="scroll"><table class="sum"><thead><tr><th>구분</th><th>일치</th><th>불일치</th><th>확인필요</th><th>미실행</th></tr></thead><tbody id="res-sum"></tbody></table></div>
+        <p class="hint">미실행은 검사하지 않았다는 뜻이고 통과가 아닙니다. 편집기 공식검사와 DART 스키마는 DART 편집기 파일이 있어야 하므로, DSD를 DART 편집기에서 열어 검증하세요.</p>
+
+        <h3 id="det-h">살펴볼 항목</h3>
+        <div id="det-box">
+          <p class="hint">계산 = 이 도구가 다시 더한 값 · 표시 = 보고서에 적힌 값 · 차이 = 표시 − 계산. 확인필요는 틀렸다는 뜻이 아니라 사람이 봐야 한다는 뜻입니다.</p>
+          <div class="scroll"><table class="det"><thead><tr><th>결과</th><th>구분</th><th>항목</th><th>계산</th><th>표시</th><th>차이</th></tr></thead><tbody id="res-det"></tbody></table></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="card card-note">
+        <h3>이렇게 씁니다</h3>
+        <ol>
+          <li>DSD를 엑셀로 변환합니다. 재무제표·주석·요약정보·검증·사용법 시트가 생깁니다.</li>
+          <li>재무제표·주석 시트에서 금액과 문장을 고치고, 표에 행을 넣거나 뺍니다.</li>
+          <li>'엑셀 → DSD'에 원본 DSD와 고친 엑셀을 함께 넣습니다. 바뀐 글자만 원본 자리에 들어갑니다.</li>
+          <li>받은 DSD를 DART 편집기에서 열어 검증한 뒤 제출합니다.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>엑셀에서 지킬 것</h3>
+        <ul>
+          <li>지우거나 고치지 않기: 숨김 시트 _map, 숨김 열(_key), 시트 이름</li>
+          <li>멈추는 것: 열 추가·삭제, 행을 복사해 붙여 넣기, 금액 칸에 숫자가 아닌 글자</li>
+          <li>경고만 하고 반영하지 않는 것: 요약정보 시트, 표 밖 문단 추가·삭제, 칸 병합 변경, 행 순서 변경. 이런 것은 DART 편집기에서 고치세요.</li>
+          <li>금액을 고치면 요약정보의 자산·부채·매출(백만원)은 다시 계산해 넣습니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>알아 둘 것</h3>
+        <ul>
+          <li>파일은 서버로 보내지 않습니다. 이 페이지는 같은 사이트의 프로그램 파일만 불러옵니다.</li>
+          <li>처음 한 번 실행 환경(약 13MB)을 받습니다. 다음부터는 브라우저에 남은 것을 씁니다.</li>
+          <li>편집기가 설치된 PC에서는 GitHub의 데스크톱판이 편집기 공식검사와 DART 스키마까지 검사합니다.</li>
+          <li>파일은 하나에 30MB까지 받습니다.</li>
+          <li>감사보고서(00760) 서식으로 만들고 시험했습니다.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<footer class="foot"><div class="frame">
+  <a class="foot-name" href="https://recastfai.com" target="_blank" rel="noopener">Recast Finance AI</a>
+  <span>© 2026 Recast Finance AI · MIT License · v1.0</span>
+</div></footer>
+
+<script src="app.js"></script>
+</body>
+</html>
