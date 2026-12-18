@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# 고객 자료·산출물은 올리지 않는다
+samples/
+output/
+*.dsd
+*.xlsx
+.claude/settings.local.json
+# 작업 인계용 로그·스크립트(회사명·경로가 들어 있음)
+.handoff/
+
+# 개인 메모는 올리지 않는다
+docs/*-notes.md

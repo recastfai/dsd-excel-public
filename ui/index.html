@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSD 변환기</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#1d2330;--sub:#5d6677;--line:#e2e5eb;--accent:#2f5bd3;--accent-soft:#e8eefc;
+  --ok:#1f8a4c;--ok-soft:#e5f5ec;--ng:#c8372d;--ng-soft:#fbe9e7;--chk:#b26a00;--chk-soft:#fff3dc;--chg:#fff1b8;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14171d;--panel:#1c2029;--ink:#e6e9ef;--sub:#9aa3b5;--line:#2c3240;--accent:#7b9cff;--accent-soft:#232c45;
+  --ok:#5fd08f;--ok-soft:#1c3327;--ng:#ff7b6e;--ng-soft:#3a2020;--chk:#f2b24c;--chk-soft:#3a2f1a;--chg:#4a4220;}}
+:root[data-theme="dark"]{
+  --bg:#14171d;--panel:#1c2029;--ink:#e6e9ef;--sub:#9aa3b5;--line:#2c3240;--accent:#7b9cff;--accent-soft:#232c45;
+  --ok:#5fd08f;--ok-soft:#1c3327;--ng:#ff7b6e;--ng-soft:#3a2020;--chk:#f2b24c;--chk-soft:#3a2f1a;--chg:#4a4220;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+.mock{background:var(--chk-soft);color:var(--chk);padding:6px 20px;font-size:12px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+.sub{color:var(--sub);font-size:13px}
+main{padding:14px 20px;max-width:1320px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.hint{color:var(--sub);font-size:13px;margin:0 0 10px}
+.files{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px}
+@media (max-width:900px){.files{grid-template-columns:1fr}}
+.files .card{margin:0}
+.fn{font-weight:600;word-break:break-all}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+nav.views{display:flex;gap:4px;margin:12px 0}
+nav.views button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--sub);padding:7px 14px;border-radius:18px;cursor:pointer}
+nav.views button.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:600}
+.badge{margin-left:6px;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--chk-soft);color:var(--chk)}
+.view{display:none}.view.on{display:block}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--sub);font-size:12px;background:var(--bg);position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{max-height:64vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.lv1{padding-left:22px}.lv2{padding-left:40px}.lv3{padding-left:58px}
+.chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.c-ok{background:var(--ok-soft);color:var(--ok)}.c-ng{background:var(--ng-soft);color:var(--ng)}.c-chk{background:var(--chk-soft);color:var(--chk)}.c-acc{background:var(--accent-soft);color:var(--accent)}
+button.act{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:6px 14px;cursor:pointer}
+button.act:disabled{opacity:.5;cursor:default}
+button.sec{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12px}
+button.sec:disabled{opacity:.55;cursor:default}
+button.sec.pick{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+button.link{font:inherit;border:none;background:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px}
+.todo td{vertical-align:middle;padding:9px 8px}
+.todo .cnt{font-size:18px;font-weight:700;text-align:right;width:70px;font-variant-numeric:tabular-nums}
+.todo tr.done td{color:var(--sub)}
+.todo tr.done .cnt{color:var(--ok)}
+.auto li{margin:3px 0}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+tr.add td{background:var(--ok-soft)}
+tr.del td{text-decoration:line-through;color:var(--ng)}
+tr.adj td.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+tr.open td{background:var(--accent-soft)}
+tr.sub td{font-size:12px;color:var(--sub);background:var(--bg)}
+.problems{border:1px solid var(--chk);background:var(--chk-soft);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.problems h3{font-size:13px;margin:0 0 6px;color:var(--chk)}
+.problems .it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 0}
+.ncols{display:grid;grid-template-columns:270px 1fr;gap:12px}
+@media (max-width:900px){.ncols{grid-template-columns:1fr}}
+.nlist{max-height:66vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.nlist div{padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.nlist div.sel{background:var(--accent-soft)}
+.nlist .t{font-weight:600}
+.ndoc{max-height:66vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:12px}
+.ndoc p{margin:6px 0}
+.ndoc .old{color:var(--sub);font-size:12px;text-decoration:line-through}
+.ndoc table{width:auto;min-width:60%;margin:6px 0 4px}
+.ndoc td,.ndoc th{border:1px solid var(--line)}
+.tbar{display:flex;gap:8px;align-items:center;margin:4px 0 10px;font-size:12px;color:var(--sub)}
+td.k-head,th.k-head{background:var(--bg);color:var(--sub);font-weight:600;text-align:center}
+td.k-erp{background:var(--accent-soft)}
+td.k-roll{background:var(--ok-soft)}
+td.k-sum{font-weight:600}
+td.k-input{background:var(--chk-soft);outline:1px dashed var(--chk);outline-offset:-3px;min-width:96px;cursor:text}
+td.k-input:focus{outline:2px solid var(--accent);background:var(--panel)}
+td.k-input.filled{background:var(--panel);outline:1px dashed var(--line)}
+td.k-stale,td.k-keep{color:var(--chk)}
+td.k-stale.ok,td.k-keep.ok{color:var(--ink)}
+td.k-prev{color:var(--sub)}
+td.bad{box-shadow:inset 0 0 0 2px var(--ng)}
+td.k-input.err{background:var(--ng-soft);outline:2px solid var(--ng);color:var(--ng)}
+.errmsg{color:var(--ng);font-size:12px;margin:2px 0 8px}
+.errmsg div{margin:1px 0}
+td.k-stale[contenteditable],td.k-keep[contenteditable]{cursor:text}
+td.k-stale[contenteditable]:focus,td.k-keep[contenteditable]:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.k-sent{border-bottom:1px dashed var(--chk);cursor:text}
+.k-sent:focus{outline:2px solid var(--accent);border-bottom-color:transparent}
+.flash{animation:fl 1.8s ease}
+@keyframes fl{0%,40%{box-shadow:inset 0 0 0 3px var(--accent)}100%{box-shadow:none}}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
+.legend span{padding:1px 8px;border-radius:4px;border:1px solid var(--line)}
+.dart{background:#fff;color:#000;border:1px solid #bbb;padding:18px;font-family:"Batang","AppleMyungjo",serif}
+.dart h3{text-align:center;font-size:18px;letter-spacing:6px;margin:4px 0}
+.dart .per{text-align:center;font-size:13px}
+.dart table th{background:#e9edf4;color:#000;border:1px solid #999;text-align:center}
+.dart table td{border-left:1px solid #999;border-right:1px solid #999;border-bottom:none;color:#000}
+.dart .ntab td,.dart .ntab th{border:1px solid #999}
+.dart .unit{text-align:right;font-size:12px}
+.dart.diff tr.chg td.cur,.dart.diff td.k-erp,.dart.diff td.k-roll{background:#fff1b8}
+.dart.diff tr.add td{background:#dff3e6}
+.dart.diff td.k-input:not(.filled){background:#fff3dc;outline:1px dashed #b26a00}
+.dart td.k-head{background:#e9edf4;color:#000}
+.saved{font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="mock">목업 화면입니다. ERP 잔액은 지어낸 값이고, DSD 만들기·엑셀 버튼은 동작하지 않습니다. 입력한 값은 이 브라우저에만 저장됩니다.</div>
+<header>
+  <h1>DSD 변환기</h1>
+  <span class="sub" id="hdr"></span>
+  <span style="flex:1"></span>
+  <span class="saved" id="saved"></span>
+  <button class="sec" id="reset">처음부터</button>
+  <button class="sec" id="theme">화면 밝기</button>
+</header>
+<main>
+  <div class="files">
+    <div class="card"><div class="sub">작년 DSD</div><div class="fn" id="fDsd"></div><div class="sub" id="fDsdKv"></div></div>
+    <div class="card"><div class="sub">ERP 재무제표 엑셀 <span id="erpVer"></span></div><div class="fn" id="fErp"></div>
+      <div class="sub" id="fErpKv"></div>
+      <div style="margin-top:6px"><button class="sec" id="reimport"></button></div></div>
+    <div class="card"><div class="sub">진행</div><div id="prog" style="font-weight:600"></div><div class="bar"><i id="progBar"></i></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="act" id="mk" disabled>DSD 만들기</button><button class="sec" disabled title="실제 버전: 입력할 칸이 노랗게 표시된 엑셀로 내려받아 채운 뒤 다시 올림">엑셀로 내려받아 채우기</button></div></div>
+  </div>
+  <nav class="views" id="views"></nav>
+
+  <section class="view" id="v-todo">
+    <div class="card"><h2>남은 일</h2>
+      <p class="hint">ERP 금액과 작년 DSD로 채울 수 있는 것은 이미 채웠습니다. 아래만 처리하면 됩니다. 순서는 상관없습니다.</p>
+      <table class="todo" id="todo"></table>
+    </div>
+    <div class="card" id="adjCard" style="display:none"><h2>감사 수정 반영 결과</h2><div id="adjBody"></div></div>
+    <div class="card"><h2>자동으로 처리한 것</h2><ul class="auto" id="auto"></ul></div>
+  </section>
+
+  <section class="view" id="v-fs">
+    <div class="card">
+      <div class="tabs" id="fsTabs"></div>
+      <div id="fsProblems"></div>
+      <div class="tabs"><label class="sub"><input type="checkbox" id="bigOnly"> 전기 대비 크게 변한 과목만(15%·1천만원 이상)</label><span class="sub">· 행을 누르면 연결된 ERP 계정이 보입니다</span></div>
+      <div class="scroll"><table id="fsTable"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-notes">
+    <div class="card">
+      <div class="tabs"><label class="sub"><input type="checkbox" id="todoOnly" checked> 할 일 있는 주석만</label>
+        <span class="sub">· 노란 칸: 클릭 후 입력, Tab·Enter로 다음 칸, 엑셀에서 여러 칸 복사해 붙여넣기 가능 · 처분·상각처럼 줄어든 금액은 (1,000) 또는 -1,000</span></div>
+      <div class="legend"><span style="background:var(--accent-soft)">재무제표에서</span><span style="background:var(--ok-soft)">작년 기말 → 기초</span><span style="font-weight:600">합계 계산</span><span style="background:var(--chk-soft);outline:1px dashed var(--chk)">입력할 칸</span><span style="color:var(--chk)">작년 값(고치거나 확인)</span><span style="color:var(--sub)">전기 = 작년 당기</span><span style="box-shadow:inset 0 0 0 2px var(--ng)">기초+증감≠기말</span></div>
+      <div class="ncols"><div class="nlist" id="nList"></div><div class="ndoc" id="nDoc"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-prev">
+    <div class="card">
+      <div class="tabs" id="pvTabs"></div>
+      <label class="sub"><input type="checkbox" id="showDiff" checked> 바뀐 곳·입력할 칸 표시</label>
+      <div class="dart diff" id="dart" style="margin-top:10px"></div>
+    </div>
+  </section>
+</main>
+<script src="../output/ui/mock_data.js"></script>
+<script>
+const M = window.MOCK;
+const $ = id => document.getElementById(id);
+const fmt = v => v == null ? "" : v === 0 ? "-" : (v < 0 ? "(" + Math.abs(v).toLocaleString() + ")" : v.toLocaleString());
+const lv = r => "lv" + Math.min(r.level, 3);
+const clean = s => s.replace(/\s+/g, "").replace(/^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|^\(\d+\)/, "").replace(/\(주석[\d,\s]*\)$/, "");
+const rowsOf = k => M.statements.find(s => s.key === k).rows;
+const allRows = () => M.statements.flatMap(s => s.rows);
+const rowById = id => allRows().find(x => x.id === id);
+const parseAmt = t => { t = String(t ?? "").replace(/\s/g, ""); if (t === "-") return 0; if (!/^\(?-?[\d,]+(\.\d+)?\)?$/.test(t)) return null; const v = Number(t.replace(/[(),]/g, "")); return /^\(/.test(t) ? -v : v; };
+const VIEWS = [["todo", "할 일"], ["fs", "재무제표"], ["notes", "주석"], ["prev", "미리보기"]];
+let view = "todo", fsTab = "BS", pvTab = "BS", selNote = null, openRow = null;
+
+// ── 상태(이 브라우저에 저장) ──
+// 저장 범위: 회사·기간·원본 DSD별. 다른 회사 목업을 열어도 입력이 섞이지 않게
+const KEY = "dsd-mock-v2:" + M.company + ":" + M.periods.new[0] + ":" + (M.source_id || "");
+// raw: 숫자로 읽지 못한 입력(지우지 않고 표시) · edits: 작년 값 칸을 고친 글자 · texts: 고친 문장
+const S = { picks: {}, dec: {}, inputs: {}, raw: {}, edits: {}, texts: {}, okStale: {}, okSent: {}, ver: "pre", at: null };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+function save() { S.at = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function applyState() {
+  allRows().forEach(r => { r.base = S.ver === "post" ? r.cur_adj : r.cur; });
+  M.erp.forEach((e, i) => { e.amt = S.ver === "post" ? e.amount_adj : e.amount; e.pick = e.status === "unmapped" ? (S.picks[i] || null) : e.row; });
+  M.changes.forEach((c, i) => { c.i = i; c.dec = S.dec[i] || null; });
+  M.notes.forEach((n, ni) => n.items.forEach((it, ti) => {
+    if (it.type === "p") { it.ok = !!S.okSent[ni + "." + ti]; it.e = S.texts[ni + "." + ti] ?? null; return; }
+    it.ok = !!S.okStale[ni + "." + ti];
+    it.rows.forEach((row, ri) => row.forEach((c, ci) => {
+      const k = [ni, ti, ri, ci].join(".");
+      if (c.k === "input") { c.v = k in S.inputs ? S.inputs[k] : null; c.raw = S.raw[k] ?? null; }
+      if (c.k === "stale" || c.k === "keep") c.e = S.edits[k] ?? null;
+    }));
+  }));
+}
+
+// ── 재무제표 계산 ──
+function kidsOf(rows) {
+  return rows.map((r, i) => {
+    const sub = []; for (let j = i + 1; j < rows.length && rows[j].level > r.level; j++) sub.push(j);
+    const m = Math.min(...sub.map(j => rows[j].level)); return sub.filter(j => rows[j].level === m);
+  });
+}
+// 공식으로 계산되는 과목(자산총계·매출총이익·당기순손실(이익) 등). 이익잉여금(결손금)·잡손실은 아님
+const isDerived = r => r.level === 0 && /(총계|이익|손실)(\((이익|손실)\))?$/.test(clean(r.label));
+const merged = c => c.dec && c.dec.startsWith("merge:") ? c.dec.slice(6) : null;
+const newRows = id => M.changes.filter(c => c.type === "add" && c.under === id && !merged(c)).reduce((a, c) => a + c.after, 0);
+function recalc() {
+  for (const s of M.statements) {
+    const rows = s.rows, kids = kidsOf(rows);
+    rows.forEach(r => { r.calc = r.base; });
+    let picked = 0;
+    for (const e of M.erp) if (e.stmt === s.key && e.status === "unmapped" && e.pick) { const r = rowById(e.pick); r.calc = (r.calc || 0) + e.amt; picked += e.amt; }
+    for (const c of M.changes) if (c.stmt === s.key && c.type === "add" && merged(c)) { const r = rowById(merged(c)); r.calc = (r.calc || 0) + c.after; }
+    for (let i = rows.length - 1; i >= 0; i--)
+      if (kids[i].length && !isDerived(rows[i]) && kids[i].some(k => rows[k].calc != null))
+        rows[i].calc = kids[i].reduce((a, k) => a + (rows[k].calc || 0), 0) + newRows(rows[i].id);
+    if (s.key === "BS" && picked) { const t = rows.find(x => clean(x.label) === "자산총계"); if (t) t.calc += picked; }
+  }
+}
+
+// ── 주석 계산 ──
+function cellVal(tb, ri, ci) {
+  const c = tb.rows[ri][ci];
+  if (c.k === "erp") return c.ref.reduce((a, [id, s]) => a + s * (rowById(id).calc || 0), 0);
+  if (c.k === "roll" || c.k === "input") return c.v;
+  if (c.k === "sum") { let t = 0; for (const [r2, c2] of c.refs) { const v = cellVal(tb, r2, c2); if (v == null) return null; t += v; } return t; }
+  return parseAmt(c.e ?? c.t);
+}
+const NUMK = new Set(["erp", "roll", "input", "sum"]);
+const EDK = new Set(["input", "stale", "keep"]);   // 화면에서 고칠 수 있는 칸
+// DSD·ERP에서 온 글자(과목명·주석 문장·회사명 등)는 화면 HTML에 넣기 전에 늘 esc로 감싼다
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+const cellText = (tb, ri, ci) => { const c = tb.rows[ri][ci]; if (c.raw) return esc(c.raw); if (c.e != null) return esc(c.e); if (!NUMK.has(c.k)) return esc(c.t); const v = cellVal(tb, ri, ci); return v == null ? "" : fmt(v); };
+const rowName = row => (row.find(c => c.k === "same" && c.t.trim()) || {}).t || "";
+function flowRows(tb, gaps) {   // 행마다 기초+증감=기말이면 true, 아니면 false(gaps[행] = 차이), 빈칸이 있으면 null
+  const out = {}; if (!tb.flow) return out;
+  const at = (row, lc) => row.findIndex(c => c.lc === lc);
+  tb.rows.forEach((row, ri) => {
+    const o = at(row, tb.flow.open), c = at(row, tb.flow.close);
+    if (o < 0 || c < 0 || row[o].k === "head" || row[o].k === "sum") return;   // 합계 행은 세부 행이 맞으면 맞으므로 같은 차이를 두 번 세지 않는다
+    const a = cellVal(tb, ri, o), b = cellVal(tb, ri, c);
+    const mids = tb.flow.mids.map(([lc, s]) => { const i = at(row, lc); if (i < 0) return 0; const v = cellVal(tb, ri, i); return v == null ? null : s * v; });
+    if (a == null || b == null || mids.includes(null)) { out[ri] = null; return; }
+    const gap = a + mids.reduce((x, y) => x + y, 0) - b;
+    out[ri] = Math.abs(gap) < 1; if (gaps && !out[ri]) gaps[ri] = gap;
+  });
+  return out;
+}
+function noteStat(n) {
+  const st = { erp: 0, input: 0, filled: 0, stale: 0, sent: 0, bad: 0, err: 0, roll: 0, prev: 0, dates: 0, ki: 0 };
+  n.items.forEach(it => {
+    if (it.type === "p") { if (it.date && !it.ok) st.dates++; else if ((it.bare || it.money) && !it.ok) st.sent++; if (it.old) st.ki++; return; }
+    it.rows.forEach(row => row.forEach(c => {
+      if (c.k === "erp") st.erp++; if (c.k === "roll") st.roll++; if (c.k === "prev") st.prev++;
+      if (c.k === "head" && /제\s*\d+/.test(c.t)) st.ki++;
+      if (c.d && !it.ok) st.dates++;
+      if (c.k === "input") c.raw ? st.err++ : c.v == null ? st.input++ : st.filled++;
+      if ((c.k === "stale" || c.k === "keep") && !it.ok && c.e == null) st.stale++;
+    }));
+    Object.values(flowRows(it)).forEach(v => { if (v === false) st.bad++; });
+  });
+  return st;
+}
+const noteTodo = s => s.input + s.stale + s.sent + s.dates + s.bad + s.err;
+
+// ── 할 일 목록 ──
+function fsChecks() {
+  const out = [];
+  for (const s of M.statements) {
+    const rows = s.rows, kids = kidsOf(rows);
+    rows.forEach((r, i) => {
+      if (!kids[i].length || r.calc == null || isDerived(r)) return;
+      const sum = kids[i].reduce((a, k) => a + (rows[k].calc || 0), 0) + newRows(r.id);
+      if (sum !== r.calc) out.push({ txt: `${esc(s.title)} ${esc(clean(r.label))}: 하위 과목 합 ${fmt(sum)} ≠ ${fmt(r.calc)}`, go: () => gotoRow(s.key, r.id) });
+    });
+    if (s.key === "BS") {
+      const a = rows.find(x => clean(x.label) === "자산총계"), le = rows.find(x => clean(x.label) === "부채및자본총계");
+      const unm = M.erp.filter(e => e.stmt === "BS" && e.status === "unmapped" && !e.pick).reduce((x, e) => x + e.amt, 0);
+      // 차이가 연결 안 된 ERP 계정 금액과 같으면 'ERP 계정 연결' 할 일과 같은 일이라 따로 세지 않는다
+      if (a && le && a.calc !== le.calc && !(unm && Math.abs(a.calc - le.calc) === Math.abs(unm))) out.push({ txt: `자산총계 ≠ 부채및자본총계 (차이 ${fmt(a.calc - le.calc)})`, go: () => gotoRow("BS", a.id) });
+    }
+  }
+  return out;
+}
+function todos() {
+  const unm = M.erp.filter(e => e.status === "unmapped" && !e.pick);
+  const dec = M.changes.filter(c => c.type !== "value" && !c.dec);
+  const ns = M.notes.map(noteStat), sum = k => ns.reduce((a, s) => a + s[k], 0);
+  const nn = k => ns.filter(s => s[k]).length;
+  const firstNote = k => ns.findIndex(s => s[k]);
+  const errs = fsChecks();
+  M.notes.forEach((n, ni) => n.items.forEach(it => {
+    if (it.type !== "table") return;
+    Object.entries(flowRows(it)).forEach(([ri, v]) => { if (v === false) errs.push({ txt: `주석 ${n.no}. ${esc(n.title)}: 기초 + 증감 ≠ 기말 (${esc(rowName(it.rows[ri]))})`, go: () => gotoNote(ni, "bad") }); });
+    it.rows.forEach(row => row.forEach(c => { if (c.raw) errs.push({ txt: `주석 ${n.no}. ${esc(n.title)}: 숫자가 아닌 값 '${esc(c.raw)}'`, go: () => gotoNote(ni, "bad") }); }));
+  }));
+  const unmAmt = unm.filter(e => e.stmt === "BS").reduce((a, e) => a + e.amt, 0);
+  return [
+    { what: "ERP 계정 연결", desc: unm.length ? `재무제표 과목을 정하지 못한 계정: ${unm.map(e => esc(e.name) + " " + fmt(e.amt)).join(", ")}${unmAmt ? ` · 연결해야 자산총계와 부채및자본총계가 맞음(지금 차이 ${fmt(Math.abs(unmAmt))})` : ""}` : "모든 ERP 계정이 재무제표 과목에 연결됨", n: unm.length, go: () => { fsTab = unm[0].stmt; show("fs"); } },
+    { what: "과목 추가·삭제", desc: dec.length ? `ERP에 새로 생긴 계정 ${dec.filter(c => c.type === "add").length}개, 당기·전기 모두 0인 과목 ${dec.filter(c => c.type === "delete").length}개를 반영할지 정하기` : "결정 완료", n: dec.length, go: () => { const c = dec[0]; fsTab = c ? c.stmt : "BS"; show("fs"); } },
+    { what: "주석 금액 입력", desc: sum("input") ? `ERP에 없는 금액(취득·처분, 차입처별 금액 등) · 주석 ${nn("input")}개` : `입력 완료 (${sum("filled")}칸)`, n: sum("input"), go: () => gotoNote(firstNote("input"), "input") },
+    { what: "작년 값 확인", desc: sum("stale") ? `당기·전기 구분 없는 표(주주현황, 만기표 등)에 작년 값이 남음 · 주석 ${nn("stale")}개` : "확인 완료", n: sum("stale"), go: () => gotoNote(firstNote("stale"), "stale") },
+    { what: "날짜 확인", desc: sum("dates") ? `날짜(보고기간 종료일·차입일·만기일 등)는 자동으로 바꾸지 않았음 · 올해 날짜로 직접 고치거나 '이대로 맞음' · 주석 ${nn("dates")}개` : "확인 완료", n: sum("dates"), go: () => gotoNote(firstNote("dates"), "date") },
+    { what: "문장 확인", desc: sum("sent") ? `연도·금액이 들어간 문장 · 주석 ${nn("sent")}개` : "확인 완료", n: sum("sent"), go: () => gotoNote(firstNote("sent"), "sent") },
+    { what: "현금흐름표·자본변동표", desc: "작년 표 이월 후 당기 입력 (이 목업에는 화면 없음)", n: null },
+    { what: "맞지 않는 곳", desc: errs.length ? errs.map(e => e.txt).slice(0, 3).join(" / ") + (errs.length > 3 ? ` 외 ${errs.length - 3}건` : "") : "합계·차대·주석 기초+증감=기말 모두 맞음", n: errs.length, ng: true, go: errs[0] && errs[0].go },
+  ];
+}
+function vTodo() {
+  const list = todos();
+  $("todo").innerHTML = list.map((t, i) => `<tr class="${t.n === 0 ? "done" : ""}"><td class="cnt">${t.n == null ? "–" : t.n === 0 ? "✓" : `<span style="color:${t.ng ? "var(--ng)" : "var(--chk)"}">${t.n}</span>`}</td><td style="width:170px;font-weight:600">${t.what}</td><td>${t.desc}</td><td style="width:80px;text-align:right">${t.n && t.go ? `<button class="sec" data-i="${i}">가기 ▶</button>` : ""}</td></tr>`).join("");
+  $("todo").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => list[+b.dataset.i].go());
+  const ns = M.notes.map(noteStat), sum = k => ns.reduce((a, s) => a + s[k], 0);
+  const auto = M.erp.filter(e => e.status === "learned" || e.status === "name").length;
+  $("auto").innerHTML = [
+    `재무제표 이월: 작년 당기 → 올해 전기 (${M.statements.map(s => esc(s.title) + " " + s.rows.length + "행").join(", ")}), 기간 ${esc(M.periods.old[0])} → ${esc(M.periods.new[0])}`,
+    `ERP 계정 ${M.erp.length}개 중 ${auto}개 자동 연결 (작년 연결 재사용·이름 일치)`,
+    `주석 ${M.notes.filter(n => n.no).length}개 이월: 전기 열 ${sum("prev")}칸, 기초 ${sum("roll")}칸, 재무제표에서 ${sum("erp")}칸, 기수 ${sum("ki")}곳 (날짜는 자동으로 바꾸지 않음)`,
+    `DART 편집기 표준계정표로 새 과목 계정코드 지정, 요약정보(자산·부채·매출) 다시 계산`,
+  ].map(x => `<li>${x}</li>`).join("");
+  $("adjCard").style.display = S.ver === "post" ? "" : "none";
+  if (S.ver === "post") {
+    $("adjBody").innerHTML = `<p class="hint">수정 후 ERP를 다시 넣었습니다. 바뀐 ERP 계정만 반영했고, 입력해 둔 주석 금액과 결정은 그대로입니다. 과목을 누르면 재무제표에서 보여줍니다.</p><table><tr><th>수정 내용</th><th>ERP 계정</th><th>재무제표 과목</th><th class="n">증감</th></tr>` +
+      M.adjust.flatMap(a => a.legs.map((l, j) => `<tr><td>${j ? "" : esc(a.why)}</td><td>${esc(l.erp)}</td><td><button class="link" data-row="${esc(l.row)}">${esc(l.label)}</button></td><td class="n">${fmt(l.delta)}</td></tr>`)).join("") + "</table>";
+    $("adjBody").querySelectorAll("button[data-row]").forEach(b => b.onclick = () => gotoRow(b.dataset.row.replace(/\d+$/, ""), b.dataset.row));
+  }
+}
+
+// ── 재무제표 화면 ──
+function stTabs(id, cur, set, withNotes) {
+  const list = M.statements.map(s => [s.key, s.title]).concat(withNotes ? [["NOTES", "주석"]] : []);
+  $(id).innerHTML = list.map(([k, t]) => `<button class="sec ${k === cur ? "pick" : ""}" data-k="${esc(k)}">${esc(t)}</button>`).join("");
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => { set(b.dataset.k); render(); });
+}
+function vFs() {
+  stTabs("fsTabs", fsTab, k => { fsTab = k; openRow = null; }, false);
+  const rows = rowsOf(fsTab), name = id => clean(rowById(id).label);
+  const unm = M.erp.filter(e => e.stmt === fsTab && e.status === "unmapped");
+  const dec = M.changes.filter(c => c.stmt === fsTab && c.type !== "value");
+  let pr = "";
+  if (unm.length) pr += `<h3>재무제표 과목을 정할 ERP 계정</h3>` + unm.map(e => `<div class="it"><b>${esc(e.code)} ${esc(e.name)}</b> ${fmt(e.amt)} →
+    ${e.cands.map(c => `<button class="sec ${e.pick === c ? "pick" : ""}" data-e="${M.erp.indexOf(e)}" data-c="${esc(c)}">${esc(name(c))}</button>`).join(" ")}</div>`).join("");
+  const zeros = dec.filter(c => c.type === "delete" && !c.dec);
+  if (dec.length) pr += `<h3 style="margin-top:8px">반영할지 정할 과목 ${zeros.length > 1 ? `<button class="sec" id="delAll">0인 과목 ${zeros.length}개 모두 삭제</button>` : ""}</h3>` + dec.map(c => `<div class="it">${c.type === "add" ? `<span class="chip c-ok">추가</span> <b>${esc(c.label)}</b> ${fmt(c.after)} <span class="sub">(${esc(name(c.under))} 아래 · ${esc(c.why)})</span>` : `<span class="chip c-ng">삭제</span> <b>${esc(clean(c.label))}</b> <span class="sub">(${esc(c.why)})</span>`}
+    ${c.type === "add" ? `<button class="sec ${c.dec === "yes" ? "pick" : ""}" data-d="${c.i}" data-v="yes">새 과목으로 추가</button>` + siblings(c).map(id => `<button class="sec ${c.dec === "merge:" + id ? "pick" : ""}" data-d="${c.i}" data-v="merge:${esc(id)}">${esc(name(id))}에 합치기</button>`).join("")
+      : `<button class="sec ${c.dec === "yes" ? "pick" : ""}" data-d="${c.i}" data-v="yes">삭제</button><button class="sec ${c.dec === "no" ? "pick" : ""}" data-d="${c.i}" data-v="no">남겨 둠</button>`}</div>`).join("");
+  $("fsProblems").innerHTML = pr ? `<div class="problems">${pr}</div>` : "";
+  $("fsProblems").querySelectorAll("button[data-e]").forEach(b => b.onclick = () => { const i = +b.dataset.e; S.picks[i] = S.picks[i] === b.dataset.c ? null : b.dataset.c; save(); applyState(); render(); });
+  $("fsProblems").querySelectorAll("button[data-d]").forEach(b => b.onclick = () => { const i = +b.dataset.d; S.dec[i] = S.dec[i] === b.dataset.v ? null : b.dataset.v; save(); applyState(); render(); });
+  if ($("delAll")) $("delAll").onclick = () => { zeros.forEach(c => { S.dec[c.i] = "yes"; }); save(); applyState(); render(); };
+  const big = $("bigOnly").checked, adjRows = new Set(S.ver === "post" ? M.adjust.flatMap(a => a.legs.map(l => l.row)) : []);
+  let html = `<tr><th>과목</th><th class="n">전기 (작년 당기)</th><th class="n">당기 (ERP)</th><th class="n">증감</th><th class="n">%</th><th>ERP 계정</th></tr>`;
+  rows.forEach(r => {
+    const d = r.calc != null && r.prev != null ? r.calc - r.prev : null, p = d != null && r.prev ? d / Math.abs(r.prev) * 100 : null;
+    const isBig = d != null && r.prev && Math.abs(d) >= Math.max(Math.abs(r.prev) * 0.15, 1e7);
+    const del = M.changes.find(c => c.type === "delete" && c.row === r.id && c.dec === "yes");
+    const linked = M.erp.filter(e => e.pick === r.id);
+    if (!big || isBig) html += `<tr id="fs-${esc(r.id)}" data-r="${esc(r.id)}" style="cursor:pointer" class="${del ? "del" : ""} ${adjRows.has(r.id) ? "adj" : ""} ${openRow === r.id ? "open" : ""}"><td class="${lv(r)}">${esc(r.label)}</td><td class="n">${fmt(r.prev)}</td><td class="n cur">${fmt(r.calc)}</td><td class="n">${d == null ? "" : fmt(d)}</td><td class="n sub">${p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(0) + "%"}</td><td class="sub">${linked.length ? linked.length + "개" : isDerived(r) ? "계산" : ""}</td></tr>`;
+    if (openRow === r.id) html += linked.map(e => `<tr class="sub"><td class="lv${Math.min(r.level + 1, 3)}">${esc(e.code)} ${esc(e.name)} <span class="chip ${e.status === "learned" ? "c-ok" : "c-acc"}">${esc(e.reason)}</span></td><td></td><td class="n">${fmt(e.amt)}</td><td colspan="3"></td></tr>`).join("") || `<tr class="sub"><td colspan="6" class="lv2">${isDerived(r) ? "다른 과목에서 계산되는 과목" : "연결된 ERP 계정 없음"}</td></tr>`;
+    M.changes.filter(c => c.type === "add" && c.under === r.id && !merged(c)).forEach(a => html += `<tr class="add"><td class="lv${Math.min(r.level + 1, 3)}">${esc(a.label)} <span class="sub">${a.dec === "yes" ? "" : "(결정 전)"}</span></td><td class="n">-</td><td class="n">${fmt(a.after)}</td><td colspan="3"></td></tr>`);
+  });
+  $("fsTable").innerHTML = html;
+  $("fsTable").querySelectorAll("tr[data-r]").forEach(tr => tr.onclick = () => { openRow = openRow === tr.dataset.r ? null : tr.dataset.r; vFs(); });
+}
+function siblings(c) {   // 새 계정을 합칠 만한 기존 과목: 같은 상위 과목 아래, 이름이 겹치는 것·잡손실/기타 과목 우선, 최대 3개
+  const rows = rowsOf(c.stmt), i = rows.findIndex(r => r.id === c.under), all = kidsOf(rows), kids = all[i] || [];
+  const zero = new Set(M.changes.filter(x => x.type === "delete").map(x => x.row));
+  const cand = kids.filter(k => !all[k].length).map(k => rows[k]).filter(r => !zero.has(r.id));   // 잡손실처럼 이름에 '손실'이 있어도 ERP가 붙는 말단 과목
+  const bi = s => new Set([...s].slice(1).map((_, j) => s.slice(j, j + 2)));
+  const score = r => { const a = bi(c.label), l = clean(r.label); return 2 * [...bi(l)].filter(g => a.has(g)).length + (/^(잡|기타)/.test(l) ? 1 : 0); };
+  return cand.map((r, j) => [r, score(r), j]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map(([r]) => r.id);
+}
+function gotoRow(stmt, id) { fsTab = stmt; openRow = id; $("bigOnly").checked = false; show("fs"); const el = $("fs-" + id); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); } }
+
+// ── 주석 화면 ──
+function noteTable(tb, ni, ti, dart) {
+  const gaps = {}, fl = flowRows(tb, gaps);
+  return `<table class="${dart ? "ntab" : ""}">` + tb.rows.map((row, ri) => "<tr>" + row.map((c, ci) => {
+    const tag = c.th ? "th" : "td", sp = (c.rs > 1 ? ` rowspan="${c.rs}"` : "") + (c.cs > 1 ? ` colspan="${c.cs}"` : "");
+    const num = NUMK.has(c.k) || c.k === "prev" || c.k === "stale" || c.al === "right";
+    const cls = `k-${c.k}${num ? " n" : ""}${tb.flow && fl[ri] === false && c.lc === tb.flow.close ? " bad" : ""}${c.k === "input" && c.v != null ? " filled" : ""}${c.raw ? " err" : ""}${(c.k === "stale" || c.k === "keep") && (tb.ok || c.e != null) ? " ok" : ""}`;
+    const ed = EDK.has(c.k) && !dart ? ` contenteditable="true" data-id="${[ni, ti, ri, ci].join(".")}"` : "";
+    const tip = c.k === "erp" ? ` title="재무제표: ${c.ref.map(([id]) => esc(clean(rowById(id).label))).join(" + ")}"` : c.k === "roll" ? ` title="작년 기말"` : c.k === "stale" || c.k === "keep" ? ` title="${c.e != null ? "고친 값" : "작년 값 그대로. 바뀌었으면 눌러서 고치기"}"` : "";
+    return `<${tag}${sp} class="${cls}"${ed}${tip}>${cellText(tb, ri, ci)}</${tag}>`;
+  }).join("") + "</tr>").join("") + "</table>" + (dart ? "" : errLines(tb, gaps));
+}
+function errLines(tb, gaps) {   // 표 바로 아래에 틀린 곳과 차이 금액
+  const out = Object.entries(gaps).map(([ri, g]) => `${esc(rowName(tb.rows[ri]))}: 기초+증감이 기말보다 ${fmt(Math.abs(g))} ${g > 0 ? "많음" : "적음"}`);
+  tb.rows.forEach(row => row.forEach(c => { if (c.raw) out.push(`${esc(rowName(row))}: '${esc(c.raw)}'은 숫자가 아님`); }));
+  return out.length ? `<div class="errmsg">${out.map(x => `<div>⚠ ${x}</div>`).join("")}</div>` : "";
+}
+function noteBody(n, ni, dart) {
+  return n.items.map((it, ti) => {
+    if (it.type === "p") {
+      const txt = esc(it.e != null ? it.e : it.t), old = it.old ? `<br><span class="old">${esc(it.old)}</span>` : "";
+      if (dart) return `<p>${txt}</p>`;
+      if (!(it.bare || it.money || it.date)) return `<p>${txt}${old}</p>`;
+      // 연도·금액·날짜가 든 문장: 눌러서 바로 고치고(고치면 확인한 것으로), 그대로면 '이대로 맞음'
+      const flag = ` <span class="chip c-chk">${it.date ? "날짜" : it.bare ? "연도" : "금액"}</span> <button class="sec ${it.ok ? "pick" : ""}" data-s="${ni}.${ti}" ${it.ok ? "" : 'style="border-color:var(--chk);color:var(--chk)"'}>${it.ok ? "확인함" : "이대로 맞음"}</button>`;
+      return `<p><span class="k-sent" contenteditable="true" data-p="${ni}.${ti}" title="눌러서 고치기">${txt}</span>${flag}${old}</p>`;
+    }
+    const stale = it.rows.some(r => r.some(c => c.k === "stale" || c.k === "keep"));
+    const hasDate = it.rows.some(r => r.some(c => c.d));   // 머리글 날짜는 자동으로 안 바꿈 → 확인 대상
+    const msg = stale ? "작년 값 그대로입니다. 바뀐 칸만 눌러 고치세요." + (hasDate ? " 머리글 날짜도 확인하세요." : "") : "머리글 날짜를 자동으로 바꾸지 않았습니다. 올해 날짜인지 확인하세요.";
+    const bar = !dart && (stale || hasDate) ? `<div class="tbar">${it.ok ? "확인한 표입니다" : msg} <button class="sec ${it.ok ? "pick" : ""}" data-t="${ni}.${ti}">${it.ok ? "확인함" : stale ? "나머지는 올해도 같음" : "이대로 맞음"}</button></div>` : "";
+    return noteTable(it, ni, ti, dart) + bar;
+  }).join("");
+}
+function vNotes() {
+  const all = M.notes.map(noteStat), only = $("todoOnly").checked && all.some(noteTodo);   // 다 끝나면 전체 목록
+  if (selNote == null) selNote = Math.max(0, all.findIndex(noteTodo));
+  $("nList").innerHTML = M.notes.map((n, i) => {
+    const s = all[i]; if (only && !noteTodo(s) && i !== selNote) return "";
+    const chips = [s.input ? `<span class="chip c-chk">입력 ${s.input}</span>` : "", s.stale ? `<span class="chip c-chk">작년 값 ${s.stale}</span>` : "",
+      s.dates ? `<span class="chip c-chk">날짜 ${s.dates}</span>` : "", s.sent ? `<span class="chip c-chk">문장 ${s.sent}</span>` : "", s.bad ? `<span class="chip c-ng">기말 불일치 ${s.bad}</span>` : "", s.err ? `<span class="chip c-ng">숫자 아님 ${s.err}</span>` : ""].filter(Boolean).join(" ");
+    return `<div data-i="${i}" class="${i === selNote ? "sel" : ""}"><span class="t">${n.no ? n.no + ". " : ""}${esc(n.title)}</span><br>${chips || '<span class="chip c-ok">끝</span>'}</div>`;
+  }).join("");
+  $("nList").querySelectorAll("div[data-i]").forEach(d => d.onclick = () => { selNote = +d.dataset.i; vNotes(); $("nDoc").scrollTop = 0; });
+  const n = M.notes[selNote];
+  const nxt = all.map((s, i) => [s, i]).filter(([s, i]) => noteTodo(s) && i !== selNote).map(([, i]) => i), go = nxt.find(i => i > selNote) ?? nxt[0];
+  $("nDoc").innerHTML = `<p style="display:flex;align-items:center;gap:8px"><b>${n.no ? n.no + ". " : ""}${esc(n.title)}</b><span style="flex:1"></span>${go != null ? `<button class="sec" id="nNext">다음 할 일: ${M.notes[go].no ? M.notes[go].no + ". " : ""}${esc(M.notes[go].title)} ▶</button>` : `<span class="chip c-ok">주석 할 일 끝</span>`}</p>` + noteBody(n, selNote, false);
+  if ($("nNext")) $("nNext").onclick = () => { selNote = go; vNotes(); $("nDoc").scrollTop = 0; };
+  $("nDoc").querySelectorAll("button[data-s]").forEach(b => b.onclick = () => { S.okSent[b.dataset.s] = !S.okSent[b.dataset.s]; save(); applyState(); keepScroll(); });
+  $("nDoc").querySelectorAll("button[data-t]").forEach(b => b.onclick = () => { S.okStale[b.dataset.t] = !S.okStale[b.dataset.t]; save(); applyState(); keepScroll(); });
+  $("nDoc").querySelectorAll("[data-p]").forEach(sp => {   // 문장 고치기
+    sp.onfocus = () => { sp.dataset.was = sp.textContent; };
+    sp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); sp.blur(); } if (e.key === "Escape") { sp.textContent = sp.dataset.was; sp.blur(); } };
+    sp.onblur = () => { if (sp.textContent === sp.dataset.was) return; S.texts[sp.dataset.p] = sp.textContent.trim(); S.okSent[sp.dataset.p] = true; save(); applyState(); keepScroll(); };
+  });
+  const eds = [...$("nDoc").querySelectorAll("td[contenteditable]")];
+  eds.forEach((td, i) => {
+    td.onfocus = () => { const r = document.createRange(); r.selectNodeContents(td); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    td.onmousedown = e => { if (e.detail > 1) return; e.preventDefault(); if (document.activeElement === td) td.onfocus(); else td.focus(); };   // 엑셀처럼: 한 번 누르면 칸 전체 선택(덮어쓰기), 두 번 누르면 고치기
+    td.onkeydown = e => {
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); td.dataset.moving = "1"; commit(td); keepScroll(eds[Math.max(0, Math.min(eds.length - 1, i + (e.shiftKey ? -1 : 1)))].dataset.id); }
+      if (e.key === "Escape") td.blur();
+    };
+    td.onblur = () => { if (!td.dataset.moving && commit(td)) keepScroll(); };
+    td.onpaste = e => {   // 엑셀에서 여러 칸 복사 → 이 칸부터 오른쪽·아래로
+      e.preventDefault();
+      const txt = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\r/g, "").replace(/\n$/, "");
+      const [ni, ti, ri, ci] = td.dataset.id.split(".").map(Number), tb = M.notes[ni].items[ti], lc0 = tb.rows[ri][ci].lc;
+      txt.split("\n").forEach((line, dr) => {
+        const row = tb.rows[ri + dr]; if (!row) return;
+        line.split("\t").forEach((v, dc) => { const k = row.findIndex(c => c.lc === lc0 + dc); if (k >= 0 && EDK.has(row[k].k)) setCell([ni, ti, ri + dr, k].join("."), v); });
+      });
+      td.dataset.moving = "1"; save(); applyState(); keepScroll(td.dataset.id);
+    };
+  });
+}
+function setCell(id, text) {
+  const [ni, ti, ri, ci] = id.split(".").map(Number), c = M.notes[ni].items[ti].rows[ri][ci], t = String(text ?? "").trim();
+  if (c.k !== "input") { if (t === c.t.trim()) delete S.edits[id]; else S.edits[id] = t; return; }   // 작년 값 칸: 작년과 같으면 고친 것 아님
+  // 입력칸: 빈칸이면 지우고, 숫자로 못 읽으면 글자 그대로 두고 빨갛게 표시
+  const v = t === "" ? null : parseAmt(t);
+  delete S.inputs[id]; delete S.raw[id];
+  if (v != null) S.inputs[id] = v; else if (t) S.raw[id] = t;
+}
+function commit(td) {
+  const id = td.dataset.id, now = () => JSON.stringify([S.inputs[id], S.raw[id], S.edits[id]]), before = now();
+  setCell(id, td.textContent);
+  if (now() === before) return false;
+  save(); applyState(); return true;
+}
+function keepScroll(focusId) {
+  const top = $("nDoc").scrollTop; render(); $("nDoc").scrollTop = top;
+  if (focusId) { const el = $("nDoc").querySelector(`[data-id="${focusId}"]`); if (el) el.focus(); }
+}
+function gotoNote(ni, what) {
+  if (ni < 0) return; selNote = ni; show("notes");
+  const sel = { input: "td.k-input:not(.filled)", stale: "td.k-stale:not(.ok),td.k-keep:not(.ok)", sent: "button[data-s]:not(.pick)", date: "button[data-s]:not(.pick),button[data-t]:not(.pick)", bad: "td.err,td.bad" }[what];
+  const el = $("nDoc").querySelector(sel); if (!el) return;
+  el.scrollIntoView({ block: "center" }); el.classList.add("flash");
+  // 기말 불일치는 그 행의 첫 입력칸에 커서를 둔다
+  const cell = what === "input" || el.classList.contains("err") ? el : what === "bad" ? el.parentElement.querySelector("td.k-input") : null;
+  if (cell) cell.focus();
+}
+
+// ── 미리보기 ──
+function vPrev() {
+  stTabs("pvTabs", pvTab, k => { pvTab = k; }, true);
+  $("dart").classList.toggle("diff", $("showDiff").checked);
+  if (pvTab === "NOTES") {
+    $("dart").innerHTML = `<h3>주 석</h3><div class="per">${esc(M.periods.new[0])} 현재</div><div class="per">${esc(M.periods.new[1])} 현재</div><div class="unit">${esc(M.company)}</div>` +
+      M.notes.map((n, i) => (n.no ? `<p><b>${n.no}. ${esc(n.title)}</b></p>` : "") + noteBody(n, i, true)).join("");
+    return;
+  }
+  const s = M.statements.find(x => x.key === pvTab);
+  let body = "";
+  s.rows.forEach(r => {
+    if (M.changes.find(c => c.type === "delete" && c.row === r.id && c.dec === "yes")) return;
+    const big = r.calc != null && r.prev && Math.abs(r.calc - r.prev) >= Math.max(Math.abs(r.prev) * 0.15, 1e7);
+    body += `<tr class="${big ? "chg" : ""}"><td class="${lv(r)}">${esc(r.label)}</td><td class="n cur">${fmt(r.calc)}</td><td class="n">${fmt(r.prev)}</td></tr>`;
+    M.changes.filter(a => a.type === "add" && a.dec === "yes" && a.under === r.id).forEach(a => body += `<tr class="add"><td class="lv${Math.min(r.level + 1, 3)}">${esc(a.label)}</td><td class="n">${fmt(a.after)}</td><td class="n">-</td></tr>`);
+  });
+  $("dart").innerHTML = `<h3>${esc(s.title.split("").join(" "))}</h3><div class="per">${esc(M.periods.new[0])} 현재</div><div class="per">${esc(M.periods.new[1])} 현재</div><div class="unit">${esc(M.company)} (단위 : 원)</div>
+    <table><tr><th>과 목</th><th>${esc(M.periods.new[0].split(" 20")[0])}</th><th>${esc(M.periods.new[1].split(" 20")[0])}</th></tr>${body}</table>`;
+}
+
+// ── 공통 ──
+function show(v) { view = v; render(); window.scrollTo(0, 0); }
+function render() {
+  recalc();
+  $("hdr").textContent = `${M.company} · ${M.form} · ${M.periods.new[0]}`;
+  $("fDsd").textContent = M.inputs.dsd;
+  $("fDsdKv").textContent = `${M.periods.old[0]} · 재무제표 ${M.statements.length}개 · 주석 ${M.notes.filter(n => n.no).length}개`;
+  $("fErp").textContent = M.inputs.erp.replace(".xlsx", S.ver === "post" ? "_수정후.xlsx" : ".xlsx");
+  $("fErpKv").textContent = `계정 ${M.erp.length}개 · 계정코드·계정명·잔액 열 자동 인식`;
+  $("erpVer").innerHTML = S.ver === "post" ? `<span class="chip c-acc">수정 후</span>` : `<span class="chip c-chk">수정 전</span>`;
+  $("reimport").textContent = S.ver === "post" ? "수정 전으로 되돌리기(목업)" : "ERP 다시 넣기(감사 수정 후)";
+  const list = todos(), left = list.filter(t => t.n).reduce((a, t) => a + t.n, 0), total = list.filter(t => t.n != null).length, done = list.filter(t => t.n === 0).length;
+  $("prog").textContent = left ? `남은 일 ${left}건 (${done}/${total} 항목 끝)` : "남은 일 없음";
+  $("progBar").style.width = (done / total * 100) + "%";
+  $("mk").title = left ? `남은 일 ${left}건` : "목업이라 동작하지 않습니다";
+  const nTodo = M.notes.map(noteStat).reduce((a, s) => a + noteTodo(s), 0);
+  const fTodo = M.erp.filter(e => e.status === "unmapped" && !e.pick).length + M.changes.filter(c => c.type !== "value" && !c.dec).length;
+  const badge = { todo: left, fs: fTodo, notes: nTodo };
+  $("views").innerHTML = VIEWS.map(([k, t]) => `<button class="${k === view ? "on" : ""}" data-v="${k}">${t}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
+  $("views").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.v));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + view));
+  ({ todo: vTodo, fs: vFs, notes: vNotes, prev: vPrev })[view]();
+  $("saved").textContent = S.at ? "자동 저장 " + S.at : "";
+}
+$("bigOnly").onchange = render; $("todoOnly").onchange = render; $("showDiff").onchange = render;
+$("reimport").onclick = () => { S.ver = S.ver === "post" ? "pre" : "post"; save(); applyState(); show("todo"); };
+$("reset").onclick = () => { if (!confirm("입력·결정을 모두 지우고 처음부터 할까요?")) return; try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+$("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+applyState();
+view = VIEWS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "todo";
+render();
+</script>
+</body>
+</html>
